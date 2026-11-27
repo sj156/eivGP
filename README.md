@@ -17,19 +17,21 @@ remotes::install_github("sj156/eivGP", subdir = "eivGP")
 library(eivGP)
 ```
 
-## Fit, impute, and predict
+## Estimate the response function, impute inputs, and predict
 
-In this example, every observation has a numeric predictor `X`, a response
-`y`, and an ordinal proxy `C` coded 1 to 3. Only the first ten observations
-have a measured value of the continuous input `U`.
+Suppose the response depends on a measured predictor `X` and a continuous
+input `U`. All 30 observations have an ordinal proxy for `U` (low, medium, or
+high), but only the first ten have an exact measurement. We simulate from a
+known response function so we can check what the fit recovers.
 
 ```r
 set.seed(1)
 n <- 30L
+f <- function(x, u) sin(2 * pi * x) + u
 X <- cbind(x = runif(n))
 U <- cbind(u = rnorm(n))
 C <- cbind(proxy = 1L + findInterval(U[, 1], c(-0.5, 0.5)))
-y <- sin(2 * pi * X[, 1]) + U[, 1] + rnorm(n, sd = 0.2)
+y <- f(X[, 1], U[, 1]) + rnorm(n, sd = 0.2)
 
 U_obs <- U
 U_obs[11:n, ] <- NA_real_
@@ -37,18 +39,49 @@ fit <- fit_eivgp(
   X, y, C, U_obs = U_obs, engine = "univariate", m_vec = 3L,
   n_iter = 500L, burn = 100L, n_chains = 4L, n_cores = 4L
 )
-
-imputed <- impute_eivgp(fit, rows = 11:15)
-predicted <- predict_eivgp(fit, new_X = cbind(x = 0.25),
-                           new_C = cbind(proxy = 2L), target = "response", seed = 2L)
-quantile(predicted, c(0.025, 0.5, 0.975))
 ```
 
-`imputed` contains posterior draws for the five missing inputs. The quantiles
-summarize the predictive distribution for one new response. The example uses
-short chains. For an analysis, use `diagnose_eivgp(fit)` to check mixing for the
-quantities you report. See `?predict_eivgp` for surface estimates and the
-[package guide](eivGP/README.md) for saving and continuing fits.
+**Estimate the response function.** Fix `U = 0` and vary `X`. The plot compares
+the posterior mean of this slice with the known curve `f(x, 0)`.
+
+```r
+x <- seq(0, 1, length.out = 51)
+surface <- predict_eivgp(
+  fit, new_X = cbind(x = x), new_U = cbind(u = rep(0, length(x))),
+  target = "surface", include_process_uncertainty = FALSE
+)
+matplot(x, cbind(colMeans(surface), f(x, 0)), type = "l", lty = 1:2,
+        col = c("steelblue", "black"), xlab = "x", ylab = "f(x, 0)")
+legend("bottomleft", c("Posterior mean", "True function"), lty = 1:2,
+       col = c("steelblue", "black"), bty = "n")
+```
+
+**Impute missing inputs.** Compare the posterior median and 95% credible
+interval for each of five training inputs with the value hidden from the fit.
+
+```r
+intervals <- function(draws) t(apply(draws, 2, quantile, c(0.025, 0.5, 0.975)))
+rows <- 11:15
+imputed <- impute_eivgp(fit, rows = rows)
+cbind(row = rows, truth = U[rows, 1], intervals(imputed[, , 1]))
+```
+
+**Predict a new response.** At `X = 0.25`, compare the predictive median and
+95% interval across the three proxy categories. The interval includes uncertainty
+about `U` within the category and noise in the new response.
+
+```r
+proxy <- 1:3
+predicted <- predict_eivgp(
+  fit, new_X = cbind(x = rep(0.25, 3)), new_C = cbind(proxy = proxy),
+  target = "response", seed = 2L
+)
+cbind(proxy = proxy, intervals(predicted))
+```
+
+The example uses short chains. For an analysis, use `diagnose_eivgp(fit)` to
+check mixing for the quantities you report. See the [package guide](eivGP/README.md)
+for saving and continuing fits.
 
 ## Reproduce the paper
 

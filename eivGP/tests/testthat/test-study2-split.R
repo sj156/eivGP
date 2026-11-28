@@ -36,21 +36,6 @@ test_that("competitor-only publication dispatch does not require FULL archives",
   expect_error(f("study2",modifyList(a,list(methods="FULL")),tempdir()),"full-fit-map")
 })
 
-test_that("core competitor routing never requests EIV fitting", {
-  f<-run_paper_study;env<-new.env(parent=environment(f));actions<-character();calls<-list()
-  env$eivgp_numerical_api<-function(...)list()
-  env$study_config<-function(...)list()
-  env$run_numerical_study<-function(config,action,competitors) {actions<<-c(actions,action);list()}
-  env$mixedgp_run_competitor_workflow<-function(...) {calls[[length(calls)+1L]]<<-list(...);list()}
-  environment(f)<-env
-  base<-list(component="core-competitors",output=tempfile(),`data-root`=tempfile(),cores="1")
-  f("study2",modifyList(base,list(action="run")),tempdir())
-  expect_identical(actions,"data");expect_equal(calls[[1]]$action,"retry")
-  actions<-character();calls<-list()
-  f("study2",modifyList(base,list(action="report")),tempdir())
-  expect_length(actions,0);expect_equal(calls[[1]]$action,"export")
-})
-
 test_that("original competitor plans describe competitor caches without EIV fitting", {
   f<-run_paper_study;env<-new.env(parent=environment(f))
   env$eivgp_numerical_api<-function(...)list()

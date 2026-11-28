@@ -1,7 +1,7 @@
 # Plot subprocesses must not reload a newer application during an older run.
 repo <- Sys.getenv('EIVGP_TEST_REPO'); stopifnot(nzchar(repo))
-source(file.path(repo, 'tools/oai.R'))
-source(file.path(repo, 'tools/adni.R'))
+source(file.path(repo, 'tools/oai-tools.R'))
+source(file.path(repo, 'tools/adni-tools.R'))
 
 for (application in c('oai', 'adni')) local({
   app <- application

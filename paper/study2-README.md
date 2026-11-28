@@ -54,7 +54,5 @@ The [run manifest](manifests/study2/manifest.json) identifies the primary tables
 dataset and calibration size within each evaluation protocol. The primary grid, independent
 test scores, and matched CUT subset have separate summaries.
 
-For existing runs, see [resuming competitors](study2-competitors-README.md),
-[disk-backed continuation](study2-disk-continuation-README.md), and
-[sampler comparisons](study2-sampler-pilot-README.md). The latter two use separate
-sensitivity runs and preserve the fixed-budget primary results.
+For an interrupted comparison or independent scoring of saved predictions, see the
+[competitor recovery guide](study2-competitors-README.md).

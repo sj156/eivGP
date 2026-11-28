@@ -1,6 +1,5 @@
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/adni.R'))
-list2env(as.list(adni_load_api(repo)),envir=environment())
+source(file.path(repo,'tools/adni-tools.R'),local=TRUE)
 
 testthat::test_that('ADNI ESS settings are validated',{
   expect_null(adni_settings()$ess_min)
@@ -21,7 +20,7 @@ testthat::test_that('ADNI disk sampling defers full-history science to analysis'
   # Actual ADNI task routes a saved fit through final-stage science checks.
   out<-tempfile();dir.create(out);on.exit(unlink(out,recursive=TRUE))
   task<-data.frame(fold=1L,cell='O50')
-  path<-adni_plan_fit_path(out,task);adni_plan_save_fit(fit,path)
+  path<-adni_plan_fit_path(out,task);eivGP::save_fit(fit,path)
   te<-data.frame(X1=X[,1],X2=X[,2],C,U1=U[,1],U2=U[,2]);names(te)[3:6]<-paste0('C',1:4)
   z<-list(test=te,x=c('X1','X2'),c=paste0('C',1:4),u=c('U1','U2'),protocol=list(seeds=list(prediction=11L)))
   s<-list(iter=22L,burn=10L,chains=4L,cores=1L,final_stage=TRUE,ess_min=.01,samplers=list(O50=fit$control$sampler),checkpoint_step=4L)
@@ -36,10 +35,6 @@ testthat::test_that('ADNI disk sampling defers full-history science to analysis'
   expect_true(saved$scientific_ess$success)
   expect_identical(saved$mcmc,fit$mcmc)
   expect_true(file.exists(file.path(dirname(path),'scientific-trace-targets.rds')))
-})
-
-testthat::test_that('legacy ADNI category encoding is preserved',{
-expect_identical(adni_make_C(data.frame(c_ab42_ab40_3=c(1,3),c_gfap_3=c(2,1)))$c_gfap_3, ordered(c(2,1),levels=1:3))
 })
 
 testthat::test_that('one core budget determines both phase allocations',{

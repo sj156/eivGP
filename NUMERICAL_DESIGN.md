@@ -23,45 +23,20 @@ any existing replications 51–100 remain stored but are not selected.
 Each calibration set is nested within the same training dataset.
 Study II has two latent dimensions; q counts ordinal proxies. Its primary
 q=2 measurement mechanism is ordinal-probit, as assumed by the fitted model.
-Imbalanced Study I settings are excluded from the active experiment grid.
-Existing imbalanced datasets/results and generator support remain available for
-historical inspection; they are not included in new default runs.
 
-The existing default squared-exponential response kernel is unchanged.
-The proposed pairwise-only kernel is not implemented or selected here.
-Development retains four chains, 500 warmup plus 1,250 sampling iterations
-per chain. **The paper uses four chains with 20,000 total iterations and 5,000 warmup
-per chain**, with 50 datasets per setting (author-confirmed 2026-09-28).
-No automatic extension or new prior/sampler change is made by this design update.
+The paper uses four chains with 20,000 initial iterations and 5,000 warmup
+iterations per chain. Study I extends fits as needed for the monitored targets.
+Study II uses fixed-budget primary fits. The [Study I guide](paper/study1-README.md)
+and [Study II guide](paper/study2-README.md) give the commands and diagnostic criteria.
 
-Designs are exposed by `eivGP::study_config()`. The two entrypoints in
-`tools/` select the design and call the installed package.
-See `paper/README.md` for saved-paper reporting and new-run instructions.
-The selected historical runs are identified in `paper/manifests/`.
+## Additional comparisons
 
-## Frozen-data transition
+Categorical-only UC-GP, LVGP and EzGP use all training responses and ordinal
+levels. Their complete-case versions fit the response model to the calibrated
+records. Study I evaluates these comparisons in both regimes. Study II evaluates
+them in the Gaussian four-proxy setting. Both use calibration sizes 20 and 50.
 
-Existing frozen files, manifests, and figures are preserved. Older files may
-have different sample sizes, calibration sets, or removed settings; they do
-not become instances of the revised design through relabeling.
-An incompatible existing manifest should stop data verification. Prepare
-the revised frozen collection in a clean explicitly selected data directory
-before running fits; do not delete or overwrite old files to force a match.
-Development and publication still have separate default data locations:
-shared storage/subsetting remains to be completed, although their generators,
-seeds and per-replication designs now agree.
-
-
-## Targeted mechanism additions (pending)
-
-The existing DGPs remain unchanged. Add complete-case UC-GP/LVGP/EzGP and the
-matched response-free CUT comparison only at Gaussian q=4, calibration 20/50,
-50 replications. Categorical-only fits use all (X,C,Y); complete-case versions
-retain C and treat U as additional continuous inputs. The main manuscript is
-organized by insights, with two tables and two 1x3 figures. New comparisons,
-mechanism findings, numerical repairs and final displays are explicitly TBD.
-
-The fresh-checkout runner also fits FULL and categorical-only baselines so
-reproduction never depends on archived private outputs. Categorical-only fits
-are shared across calibration sizes. See [the numerical workflow](paper/numerical-README.md)
-for dependency restoration, generation, scoring, diagnostics and commands.
+Study II compares FULL and CUT on 28 datasets at calibration size 20 and 14 at
+size 50. The [pair manifest](paper/manifests/study2/feedback-pairs.csv) records
+the included datasets. Use the [numerical workflow](paper/numerical-README.md)
+for setup, fitting, scoring and saved-result diagnostics.

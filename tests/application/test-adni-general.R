@@ -1,7 +1,5 @@
 # Author: Xinye Chen. Synthetic configuration, privacy and observation-design contracts.
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/adni.R'))
-list2env(as.list(adni_load_api(repo)),envir=environment())
 source(file.path(repo,'tools/adni-tools.R'))
 
 testthat::test_that('ADNI implementation lives only in the application',{

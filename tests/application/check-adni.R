@@ -1,7 +1,6 @@
 # Author: Xinye Chen. Portable synthetic check of the three ADNI CLI entrypoints.
 script<-sub('^--file=','',grep('^--file=',commandArgs(FALSE),value=TRUE)[1])
 repo<-normalizePath(file.path(dirname(normalizePath(script)),'../..'))
-source(file.path(repo,'tools/adni.R'))
 source(file.path(repo,'tools/adni-tools.R'))
 params<-adni_cli_params(commandArgs(TRUE))
 if(any(!names(params)%in%c('cores','output')))stop('Check options: --cores=N --output=results/NEW_DIRECTORY')

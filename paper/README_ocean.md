@@ -17,9 +17,8 @@ so the predictions concern new profiles within this cohort.
 
 `ocean500` is the paper cohort. The repository includes five frozen folds
 (400 training and 100 test profiles each), nested calibration sets, and masks
-specifying which test profiles have measured oxygen. `ocean200` also has
-prepared folds. For `ocean1000`, run `Rscript tools/ocean-prepare-folds.R ocean1000`
-once and pass `--dataset=ocean1000` to each command. See the
+specifying which test profiles have measured oxygen. The smaller `ocean200`
+cohort supports workflow checks. See the
 [data guide](../data/ocean_silicate/README.md) for input files, masks, and provenance.
 
 ## Run the paper analysis

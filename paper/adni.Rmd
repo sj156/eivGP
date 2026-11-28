@@ -32,7 +32,7 @@ here<-dirname(knitr::current_input(dir=TRUE));repository_dir<-normalizePath(file
 if(exists('.adni_repository_dir',inherits=TRUE))repository_dir<-get('.adni_repository_dir',inherits=TRUE)
 a<-get0('.adni_precomputed_analysis',inherits=TRUE)
 if(!is.null(a$api)) api<-a$api else {
-  source(file.path(repository_dir,'tools/adni.R'),local=TRUE)
+  source(file.path(repository_dir,'tools/adni-tools.R'),local=TRUE)
   api<-adni_load_api(repository_dir)
 }
 list2env(as.list(api),envir=environment())

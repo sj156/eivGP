@@ -71,9 +71,9 @@ test_that("flat workflow writes receipts, reuses completed tasks and reports wit
   skip_if_not(dir.exists(data))
   env<-new.env(parent=environment(ocean_execute));execute<-ocean_execute;environment(execute)<-env
   env$ocean_identity<-function(...)list(profile="pilot",code="fixture")
-  calls<-0L
+  calls<-character()
   env$ocean_run_task<-function(task,repository_dir,output_dir,settings,inputs,identity) {
-    calls<<-calls+1L
+    calls<<-c(calls,settings$action)
     reader<-new.env(parent=environment(ocean_execute))
     reader$root<-output_dir
     ocean_initial_functions(reader)
@@ -82,20 +82,27 @@ test_that("flat workflow writes receipts, reuses completed tasks and reports wit
       inputs$folds[[paste(task$fold,"O20",sep="/")]]$train$cohort_id)
     expect_identical(ocean_hashes(file.path(output_dir,"data","freeze_manifest.json")),
       ocean_hashes(file.path(data,"freeze_manifest.json")))
-    for(p in ocean_task_files(task,settings$profile,settings$action)) {
-      dest<-ocean_path(output_dir,p)
-      if(grepl("[.]rds$",p))mixedgp_atomic_rds(list(chains=1:4),dest)
-      else mixedgp_atomic_csv(data.frame(rhat=1,ess_bulk=500,ess_tail=500),dest)
+    files<-ocean_task_files(task,settings$profile,"fit")
+    fit_path<-ocean_path(output_dir,files[1L])
+    if(settings$action=="fit") {
+      mixedgp_atomic_rds(list(chains=1:4),fit_path)
+    } else {
+      expect_identical(settings$action,"fit_diagnostics")
+      expect_true(file.exists(fit_path))
+      for(name in c("convergence_parameters.csv","convergence_summary.csv"))
+        mixedgp_atomic_csv(data.frame(rhat=1,ess_bulk=500,ess_tail=500),file.path(dirname(fit_path),name))
     }
   }
   cfg<-ocean_settings(profile="pilot",action="fit",folds=1L,cells="O20",modules="eiv",cores=1L)
-  execute(repo,data,root,cfg);execute(repo,data,root,cfg)
-  expect_equal(calls,1L)
+  execute(repo,data,root,cfg)
+  expect_identical(calls,c("fit","fit_diagnostics"))
+  execute(repo,data,root,cfg)
+  expect_identical(calls,c("fit","fit_diagnostics"))
   expect_true(file.exists(file.path(root,"eiv_fold01_O20","fit.rds")))
   expect_true(file.exists(file.path(root,"_meta/tasks/fit_eiv_fold01_O20.done.rds")))
   expect_false(dir.exists(file.path(root,"full5_class4")))
   cfg$action<-"report";execute(repo,data,root,cfg)
-  expect_equal(calls,1L)
+  expect_identical(calls,c("fit","fit_diagnostics"))
   expect_false(dir.exists(file.path(root,".workflow.lock")))
 })
 

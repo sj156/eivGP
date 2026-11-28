@@ -1,6 +1,6 @@
 # Author: Xinye Chen. Synthetic contract checks; no participant records in tests.
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/adni.R'))
+source(file.path(repo,'tools/adni-tools.R'))
 list2env(as.list(adni_load_api(repo)),envir=environment())
 a<-adni_screen_api(repo)
 fixture<-function(root,q=4L,plan='Plan1-6-1'){
@@ -46,8 +46,9 @@ testthat::test_that('groups separate EIV, comparators and strict saved-only repo
  for(group in c('eivGP','competitors','report'))testthat::expect_error(adni_screen_run(repo,list(manifest=path,cores=2L,plan=FALSE,reuse_only=TRUE),group),'Saved-only prerequisites')
  testthat::expect_false(dir.exists(file.path(root,'results/fits')))
  testthat::expect_false(dir.exists(file.path(root,'workflow/.adni-application.lock')))
- testthat::expect_error(adni_screen_args(c(paste0('--manifest=',path),'--cores=2.5')),'positive integer')
- testthat::expect_error(adni_screen_args('--chains=2'),'Unknown')
+ params <- adni_cli_params(c(paste0('--manifest=',path),'--cores=2.5','--plan=true'))
+ testthat::expect_error(adni_method_run(repo,params,'eivGP'),'cores must be an integer')
+ testthat::expect_error(adni_cli_params('--unknown-option=true'),'Unknown ADNI option')
 })
 testthat::test_that('public scheduler lends one total pool rather than full-chain reservations',{
  testthat::expect_false(exists('mixedgp_task_budget',envir=asNamespace('eivGP'),inherits=FALSE))

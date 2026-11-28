@@ -33,7 +33,7 @@ here<-dirname(knitr::current_input(dir=TRUE));repository_dir<-normalizePath(file
 if(exists('.oai_repository_dir',inherits=TRUE))repository_dir<-get('.oai_repository_dir',inherits=TRUE)
 a<-get0('.oai_precomputed_analysis',inherits=TRUE)
 if(!is.null(a$api)) api<-a$api else {
-  source(file.path(repository_dir,'tools/oai.R'),local=TRUE)
+  source(file.path(repository_dir,'tools/oai-tools.R'),local=TRUE)
   api<-oai_load_api(repository_dir)
 }
 list2env(as.list(api),envir=environment())

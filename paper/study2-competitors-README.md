@@ -63,3 +63,18 @@ source changes when matching old protocols/checkpoints. It keeps the original
 protocol and records the new runtime separately. Other source, dependency, data,
 seed, iteration, prior, and integration changes remain subject to identity checks.
 Real failures remain visible; warnings and errors are not suppressed.
+
+## Score an existing complete-case fit
+
+Use `study2-rescore.R` to check selected reported scores in a separate directory.
+It reads frozen Study II data, truths and stored predictions. If predictions are missing,
+it reconstructs them from the saved model and prospective input draws. Supply the directory
+containing the frozen `study2_primary_q4_*.rds` datasets as `--data-root`.
+The plan lists recoverable jobs. To write predictions and scores, use `--action=run`
+with `--jobs=` followed by the exact comma-separated job IDs printed in the plan.
+
+```sh
+Rscript tools/study2-rescore.R --action=plan --library=.r-library \
+  --source-root=/path/to/complete-case-experiment --data-root=/path/to/frozen/q4-data \
+  --output=/path/to/separate-output
+```

@@ -26,7 +26,7 @@ testthat::test_that("Ocean continuation accepts supported totals before held-out
   env$mixedgp_disk_analysis_fit<-function(...)fit
   env$set_task<-env$write_progress<-function(...)invisible(NULL)
   ocean_continuation_functions(env)
-  for(n in c(200L,500L,1000L)) {
+  for(n in c(200L,500L)) {
     records<-data.frame(profile=paste0("profile",seq_len(n)),
       U=rep(c(25,75,125,165),each=n/4L),
       G2salinity=35,log_pressure=log(650))
@@ -39,7 +39,7 @@ testthat::test_that("Ocean continuation accepts supported totals before held-out
     write.csv(train[-1,,drop=FALSE],train_file,row.names=FALSE)
     testthat::expect_error(env$run_one(1L,"O20"),"nrow")
   }
-  testthat::expect_identical(prediction_calls,3L)
+  testthat::expect_identical(prediction_calls,2L)
   env$stage <- 'analyze'; fit$checkpoint$iteration <- 79L
   testthat::expect_error(env$run_one(1L,'O20'),'Sampling is incomplete')
 })

@@ -58,7 +58,6 @@ utils::globalVariables(c(".data", "$|\\mathcal O|$", "Bias", "block", "calibrati
 "CRPS_advantage_primary", "CRPS_comp", "CRPS_difference", "CRPS_eiv",
 "CRPS_mean", "CRPS_se", "EIV CRPS advantage", "EIV interval-score advantage",
 "EIV_CRPS", "EIV_IntervalScore95", "ess", "evaluation_stratum",
-"global_u_accept_total", "global_u_eval_total", "global_u_total",
 "IntervalScore95", "IntervalScore95_advantage", "IntervalScore95_advantage_change",
 "IntervalScore95_advantage_high_uncertainty", "IntervalScore95_advantage_latent_additive_control",
 "IntervalScore95_advantage_primary", "IntervalScore95_comp",
@@ -69,6 +68,5 @@ utils::globalVariables(c(".data", "$|\\mathcal O|$", "Bias", "block", "calibrati
 "NLPD", "NLPD_mean", "NLPD_se", "Pairs", "Pattern", "ref", "rhat",
 "RMSE", "RMSE_mean", "RMSE_se", "scenario", "Score_mean", "Score_se",
 "score_status", "se", "status", "target", "theta_eval_total",
-"theta_update_total", "u_ess_accept_total", "u_ess_eval_total",
-"u_ess_total", "value", "Width_mean", "Width_se", "Width95",
+"u_ess_eval_total", "u_ess_total", "value", "Width_mean", "Width_se", "Width95",
 "xintercept", "yint"))

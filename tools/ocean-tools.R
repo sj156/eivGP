@@ -69,14 +69,15 @@ ocean_task_catalogue <- function(profile = "paper") {
     rows[[length(rows) + 1L]] <<- data.frame(task_id = id, module, fold, cell,
       method, fit_seed = seed, stringsAsFactors = FALSE)
   }
-  for (f in if (profile != "quick") 1:5 else 1L) {
-    for (cell in if (profile != "quick") c("O50", "O20", "O0") else c("O50", "O20", "O0"))
+  folds <- if (profile != "quick") 1:5 else 1L
+  for (f in folds) {
+    for (cell in c("O50", "O20", "O0"))
       add(sprintf("eiv_fold%02d_%s", f, cell), "eiv", f, cell,
         seed = 2026092680L + 100L*f + c(O0=0L, O20=20L, O50=50L)[[cell]])
     if (profile != "quick") add(sprintf("original_fold%02d", f), "original_baselines", f,
       "baseline", "UC-GP+LVGP+EzGP", seed = 2026092660L + 100L*f)
   }
-  for(f in if(profile!="quick") 1:5 else 1L) for(cell in c("O20","O50"))
+  for(f in folds) for(cell in c("O20","O50"))
     for(method in c("UC-GP","LVGP","EzGP"))
       add(sprintf("cc_fold%02d_%s_%s",f,cell,gsub("-","",method)),
         "complete_case_baselines",f,cell,method,
@@ -153,7 +154,7 @@ ocean_read_screen <- function(path) {
 
 ocean_continuation_decisions <- function(output_dir,profile="paper",write=FALSE,continuation_iter=NULL) {
   rows<-list()
-  for(f in if(profile!="quick")1:5 else 1L) for(cell in if(profile!="quick")c("O0","O20","O50") else c("O0","O20","O50")) {
+  for(f in if(profile!="quick")1:5 else 1L) for(cell in c("O0","O20","O50")) {
     path<-ocean_path(if(profile!="quick")"full5_class4" else "smoke_class4",sprintf("fold%02d",f),cell,"convergence_parameters.csv")
     path<-ocean_result_relative(output_dir,path)
     screen<-ocean_read_screen(ocean_path(output_dir,path))
@@ -210,7 +211,7 @@ ocean_test_masks <- function(test,fold) {
 
 ocean_read_inputs <- function(data_dir) {
   cohort<-read.csv(ocean_path(data_dir,"cohort_manifest.csv"))
-  stopifnot(nrow(cohort)%in%c(200L,500L,1000L),!anyDuplicated(cohort$profile),!anyDuplicated(cohort$cohort_id))
+  stopifnot(nrow(cohort)%in%c(200L,500L),!anyDuplicated(cohort$profile),!anyDuplicated(cohort$cohort_id))
   cohort$C<-findInterval(cohort$U,c(50,100,150))+1L
   cohort$oxygen_class<-factor(cohort$C,levels=1:4,labels=c("<50","50-100","100-150","150-180"))
   cohort
@@ -677,25 +678,27 @@ ocean_saved_profile <- function(output_dir) {
 ocean_continuation_label <- function(output_dir)
   paste(paste0("+",format(ocean_continuation_lengths(output_dir),big.mark=",",scientific=FALSE)),collapse=" / ")
 
-ocean_initial_functions <- function(envir) {
-  eval(quote({
-# Initial-fit functions are defined in a task-local environment.
-# root/out/smoke/iter/burn/chains/cores/u_block are supplied by 01_setup.R.
-score <- function(pred, y, fold, method, cell) {
+ocean_point_score <- function(pred, y, fold, method, cell) {
   pred <- as.numeric(pred)
   stopifnot(length(pred) == length(y), all(is.finite(pred)))
   data.frame(fold = fold, cell = cell, method = method, n_test = length(y),
              RMSE = sqrt(mean((pred - y)^2)), MAE = mean(abs(pred - y)))
 }
 
-probability_score <- function(draws,point,y,fold,method,cell) {
+ocean_probability_score <- function(draws,point,y,fold,method,cell) {
   qs<-apply(as.matrix(draws),2L,quantile,c(.025,.975))
   nlpd<-eivGP:::normal_mixture_nlpd(y,attr(draws,"conditional_means",exact=TRUE),attr(draws,"conditional_vars",exact=TRUE))
-  cbind(score(point,y,fold,method,cell),CRPS=mean(eivGP:::crps_sample_matrix(draws,y)),
+  cbind(ocean_point_score(point,y,fold,method,cell),CRPS=mean(eivGP:::crps_sample_matrix(draws,y)),
     NLPD=nlpd$value,Coverage95=mean(y>=qs[1,]&y<=qs[2,]),Width95=mean(qs[2,]-qs[1,]),
     IntervalScore95=mean(eivGP:::interval_score(qs[1,],qs[2,],y)),NLPD_reason=nlpd$reason)
 }
 
+ocean_initial_functions <- function(envir) {
+  envir$score <- ocean_point_score
+  envir$probability_score <- ocean_probability_score
+  eval(quote({
+# Initial-fit functions are defined in a task-local environment.
+# root/out/smoke/iter/burn/chains/cores/u_block are supplied by 01_setup.R.
 read_fold <- function(fold) {
   train <- read.csv(ocean_path(root, "data", sprintf("fold%02d_train.csv", fold)))
   test <- read.csv(ocean_path(root, "data", sprintf("fold%02d_test.csv", fold)))
@@ -891,6 +894,11 @@ run_eiv <- function(fold, cell, train, test, fold_out) {
 }
 
 ocean_continuation_functions <- function(envir) {
+  # Continuation callers pass cell before method.
+  envir$score <- function(pred, y, fold, cell, method)
+    ocean_point_score(pred, y, fold, method, cell)
+  envir$probability_score <- function(draws, point, y, fold, cell, method)
+    ocean_probability_score(draws, point, y, fold, method, cell)
   eval(quote({
 # Diagnostic-selected +20k continuation; independent of unrelated folds.
 # Selection uses current initial diagnostics in 01_setup.R; prediction seeds and saved RNG states are retained.
@@ -903,22 +911,6 @@ diagnostic_row <- function(fit) {
   data.frame(max_rhat = max_rhat, min_ess_bulk = min_ess,
     pass_screen = max_rhat <= 1.01 && min_ess >= 400)
 }
-score <- function(pred, y, fold, cell, method) {
-  pred <- as.numeric(pred)
-  stopifnot(length(pred) == length(y), all(is.finite(pred)))
-  data.frame(fold = fold, cell = cell, method = method, n_test = length(y),
-    RMSE = sqrt(mean((pred - y)^2)), MAE = mean(abs(pred - y)))
-}
-
-
-probability_score<-function(draws,point,y,fold,cell,method) {
-  q<-apply(draws,2L,quantile,c(.025,.975))
-  nlpd<-eivGP:::normal_mixture_nlpd(y,attr(draws,"conditional_means",exact=TRUE),attr(draws,"conditional_vars",exact=TRUE))
-  cbind(score(point,y,fold,cell,method),CRPS=mean(eivGP:::crps_sample_matrix(draws,y)),NLPD=nlpd$value,
-    Coverage95=mean(y>=q[1,]&y<=q[2,]),Width95=mean(q[2,]-q[1,]),
-    IntervalScore95=mean(eivGP:::interval_score(q[1,],q[2,],y)),NLPD_reason=nlpd$reason)
-}
-
 run_one <- function(fold, cell) {
   task_out <- ocean_path(out, sprintf("fold%02d", fold), cell)
   dir.create(task_out, recursive = TRUE, showWarnings = FALSE)
@@ -964,7 +956,7 @@ run_one <- function(fold, cell) {
   test <- read.csv(ocean_path(root, "data", sprintf("fold%02d_test.csv", fold)))
   train$C <- as.integer(findInterval(train$U, c(50, 100, 150)) + 1L)
   test$C <- as.integer(findInterval(test$U, c(50, 100, 150)) + 1L)
-  stopifnot((nrow(train)+nrow(test))%in%c(200L,500L,1000L),
+  stopifnot((nrow(train)+nrow(test))%in%c(200L,500L),
     !length(intersect(train$profile,test$profile)),all(table(test$C)==nrow(test)/4))
   x_test <- as.matrix(test[, c("G2salinity", "log_pressure")])
   c_test <- matrix(as.integer(test$C), ncol = 1L,
@@ -1076,10 +1068,8 @@ ocean_run_complete_case <- function(task,output_dir,settings,inputs) {
   mixedgp_atomic_csv(ans$status,ocean_path(dir,"package_status.csv"))
   if(!task$method %in% names(ans$means) || any(ans$status$status!="success"))
     stop("CC native fitting failed: ",paste(ans$status$message,collapse="; "))
-  # The original probability scoring function accepts any matched test size.
-  env <- new.env(parent=environment());ocean_initial_functions(env)
   point <- as.numeric(ans$means[[task$method]])
-  score <- env$probability_score(ans$draws[[task$method]],point,test$Y,
+  score <- ocean_probability_score(ans$draws[[task$method]],point,test$Y,
     task$fold,paste0(task$method,"(CC)"),task$cell)
   score$profile <- settings$profile;score$n_train <- nrow(train)
   mixedgp_atomic_csv(score,ocean_path(dir,"metrics.csv"))
@@ -1647,7 +1637,6 @@ ocean_cc_prediction_tables <- function(output_dir,inputs,legacy,cc_output_dir=""
     data.frame(fold=integer(),cell=character(),source=character(),available=logical())
   if(is.null(expected_folds))expected_folds<-if(profile=="quick")1L else 1:5
   roots<-roots[roots$fold %in% expected_folds,,drop=FALSE]
-  score_env <- new.env(parent=environment());ocean_initial_functions(score_env)
   rows <- list();add <- function(z,scope,training,test,source_profile=profile) {
     if(!nrow(z))return(invisible(NULL))
     if(!"n_train" %in% names(z))z$n_train<-vapply(seq_len(nrow(z)),function(i) {
@@ -1724,7 +1713,7 @@ ocean_cc_prediction_tables <- function(output_dir,inputs,legacy,cc_output_dir=""
         identical(as.character(pred$cohort_id),as.character(d$test$cohort_id)))
       draws<-saved$mixed[,k,drop=FALSE]
       for(a in c("conditional_means","conditional_vars"))attr(draws,a)<-attr(saved$mixed,a)[,k,drop=FALSE]
-      z<-score_env$probability_score(draws,pred$predicted_Y[k],d$test$Y[k],f,"EIV-GP",cell)
+      z<-ocean_probability_score(draws,pred$predicted_Y[k],d$test$Y[k],f,"EIV-GP",cell)
       # Preserve the actual computation profile separately from display labels.
       add(z,"CC matched subset",paste0(sub("O","",cell),paste0("% calibration; ",inputs$design$n_train," rows")),
         paste0(sum(k)," (x,u)"),profile)
@@ -2403,18 +2392,6 @@ ocean_build_diagnostics <- function(output_dir, data_dir = ocean_path(output_dir
   capture.output(utils::sessionInfo(), file = ocean_path(report_dir, "internal", "sessionInfo.txt"))
   invisible(list(u = u, m = m, f = f, prediction = prediction, grids = grids, plots = plots, baseline_same_x=baseline_same_x,
     integration_check = checks, sources = sources, report_dir = report_dir, provenance = provenance))
-}
-
-ocean_diag_display_table <- function(summary, groups, metrics, digits = 3L) {
-  rows <- unique(summary[, groups, drop = FALSE])
-  key <- function(d) do.call(paste, c(d[groups], sep = "/"))
-  for (metric in metrics) {
-    z <- summary[summary$metric == metric, ]
-    i <- match(key(rows), key(z))
-    rows[[metric]] <- sprintf(paste0("%.", digits, "f +/- %.", digits, "f"), z$mean[i], z$sd[i])
-  }
-  rownames(rows) <- NULL
-  rows
 }
 
 ocean_native_mean <- function(method,fit,grid) {
@@ -3280,14 +3257,8 @@ ocean_export_manuscript_tables <- function(dest,inputs) {
 
 # Dataset preparation is separate from fitting and report rendering.
 ocean_dataset_dir <- function(repository_dir,dataset="ocean500",data_dir="") {
-  dataset<-match.arg(dataset,c("ocean200","ocean500","ocean1000"))
+  dataset<-match.arg(dataset,c("ocean500","ocean200"))
   if(nzchar(data_dir))return(ocean_resolve_path(data_dir,repository_dir))
-  if(dataset=="ocean1000") {
-    path<-file.path(repository_dir,"reproduction/ocean/prepared/ocean1000")
-    if(!file.exists(file.path(path,"fold01_train.csv")))
-      stop("Prepare ocean1000 first: Rscript tools/ocean-prepare-folds.R ocean1000; see README_ocean.md.")
-    return(path)
-  }
   file.path(repository_dir,"data/ocean_silicate",sub("ocean","n",dataset))
 }
 ocean_default_output <- function(dataset,profile,repository_dir=getwd()) {
@@ -3422,7 +3393,7 @@ ocean_run_cli <- function(repository_dir,params=list()) {
   api<-new.env(parent=environment())
   ocean_load_api(repository_dir,api)
   getp<-function(key,default)if(is.null(params[[key]]))default else params[[key]]
-  dataset<-match.arg(getp("dataset","ocean500"),c("ocean200","ocean500","ocean1000"))
+  dataset<-match.arg(getp("dataset","ocean500"),c("ocean500","ocean200"))
   params$run_id<-getp("run_id",paste(getp("profile","paper"),
     if(getp("action","plan")=="run")"fit" else getp("action","plan"),sep="_"))
   profile<-match.arg(getp("profile","paper"),c("paper","pilot","quick"))
@@ -3641,74 +3612,7 @@ ocean_method_main <- function(group,args=commandArgs(TRUE)) {
 
 # Standalone R data preparation. jsonlite is used only for metadata.
 
-# 1. Input-balanced, class-stratified five-fold assignment.
-ocean_fold_permutations <- function(x) {
-  if(length(x)==1L)return(matrix(x,nrow=1L))
-  do.call(rbind,lapply(seq_along(x),function(i)
-    cbind(x[i],ocean_fold_permutations(x[-i]))))
-}
-
-ocean_fold_standardize <- function(x, floor_sd=0) {
-  centered<-sweep(x,2L,colMeans(x),"-")
-  scale<-pmax(sqrt(colMeans(centered^2)),floor_sd)
-  stopifnot(all(is.finite(scale)),all(scale>0))
-  sweep(centered,2L,scale,"/")
-}
-
-ocean_assign_folds <- function(cohort,rule,seed) {
-  RNGkind("Mersenne-Twister","Inversion","Rejection");set.seed(seed)
-  n<-nrow(cohort);per_class<-n/20L
-  stopifnot(n %in% c(500L,1000L),!anyDuplicated(cohort$profile),
-    all(table(factor(cohort$C,levels=1:4))==n/4L))
-  features<-matrix(0,n,9L);groups<-list()
-  quintets<-function(ids)unname(split(ids,rep(seq_len(length(ids)/5L),each=5L)))
-  for(class in 1:4) {
-    ids<-which(cohort$C==class)
-    x<-cbind(cohort$U[ids],log(cohort$G2pressure[ids]),cohort$G2salinity[ids])
-    z<-ocean_fold_standardize(x)
-    a<-cbind(z,z*z,z[,1]*z[,2],z[,1]*z[,3],z[,2]*z[,3])
-    features[ids,]<-ocean_fold_standardize(a,1e-9)
-    ordered<-ids[order(cohort$U[ids],cohort$source_row[ids])]
-    if(rule=="joint_quintile_pressure") {
-      oxygen_groups<-split(ordered,rep(1:5,each=length(ordered)/5L))
-      for(group in oxygen_groups) {
-        pressure_order<-group[order(cohort$G2pressure[group],cohort$source_row[group])]
-        groups<-c(groups,quintets(pressure_order))
-      }
-    } else if(rule=="oxygen_interleaved")groups<-c(groups,quintets(ordered))
-    else stop("Unknown fold rule: ",rule)
-  }
-  stopifnot(all(lengths(groups)==5L))
-  assignment<-integer(n);sums<-array(0,c(5L,9L,4L))
-  permutations<-ocean_fold_permutations(1:5)
-  for(group in groups) {
-    class<-cohort$C[group[1]]
-    permutations<-permutations[sample.int(nrow(permutations)),,drop=FALSE]
-    scores<-vapply(seq_len(nrow(permutations)),function(i)
-      sum((sums[,,class]+features[group[permutations[i,]],,drop=FALSE])^2),numeric(1))
-    ordered<-group[permutations[which.min(scores),]]
-    assignment[ordered]<-1:5
-    sums[,,class]<-sums[,,class]+features[ordered,,drop=FALSE]
-  }
-  initial<-sum((sums/per_class)^2);accepted<-0L
-  for(step in seq_len(20000L)) {
-    group<-groups[[sample.int(length(groups),1L)]]
-    pair<-group[sample.int(5L,2L)];i<-pair[1];j<-pair[2]
-    fi<-assignment[i];fj<-assignment[j];class<-cohort$C[i]
-    delta<-features[j,]-features[i,];a<-sums[fi,,class];b<-sums[fj,,class]
-    if(sum((a+delta)^2)+sum((b-delta)^2)<sum(a^2)+sum(b^2)-1e-12) {
-      sums[fi,,class]<-a+delta;sums[fj,,class]<-b-delta
-      assignment[i]<-fj;assignment[j]<-fi;accepted<-accepted+1L
-    }
-  }
-  cohort$fold<-assignment
-  stopifnot(all(table(cohort$fold,cohort$C)==per_class))
-  list(cohort=cohort,design=list(fold_rule=rule,fold_seed=seed,
-    initial_design_score=initial,final_design_score=sum((sums/per_class)^2),
-    accepted_input_only_swaps=accepted))
-}
-
-# 2. Nested calibration from recorded C and X only. No U, Y or U-derived cell.
+# Nested calibration from recorded C and X.
 ocean_calibration_bins <- function(x,k) {
   # Average empirical ranks keep equal recorded values together. Splitting ties
   # into artificial strata would overstate coverage in the observed X space.
@@ -3820,24 +3724,9 @@ ocean_fold_calibration <- function(train,seed) {
   train
 }
 
-# 3. Nested class-balanced test-input masks, using the existing R seed rule.
-ocean_fold_test_masks <- function(test,fold) {
-  RNGkind("Mersenne-Twister","Inversion","Rejection");set.seed(202609260L+fold)
-  o20<-o50<-rep(FALSE,nrow(test))
-  for(class in 1:4) {
-    ids<-which(test$C==class);ids<-ids[sample.int(length(ids))];n<-length(ids)
-    n20<-round(.2*n)
-    n50<-floor(.5*n)+as.integer(n%%2L==1L && (class+fold)%%2L==0L)
-    o20[head(ids,n20)]<-TRUE;o50[head(ids,n50)]<-TRUE
-  }
-  data.frame(cohort_id=test$cohort_id,C=test$C,observed_U_O20=o20,
-    observed_U_O50=o50,mask_seed=202609260L+fold)
-}
-
-prepare_ocean_folds <- function(dataset="ocean1000",output_dir=NULL,repository_dir=getwd(),calibration_only=NULL) {
-  dataset<-match.arg(dataset,c("ocean200","ocean500","ocean1000"))
-  if(is.null(calibration_only))calibration_only<-dataset!="ocean1000"
-  if(dataset=="ocean200"&&!isTRUE(calibration_only))stop("ocean200 uses the supplied frozen folds.")
+prepare_ocean_folds <- function(dataset="ocean500",output_dir=NULL,repository_dir=getwd(),calibration_only=TRUE) {
+  dataset<-match.arg(dataset,c("ocean500","ocean200"))
+  if(!isTRUE(calibration_only))stop("Ocean preparation uses the supplied frozen folds.")
   if(!requireNamespace("jsonlite",quietly=TRUE))stop("Install the R package jsonlite for metadata.")
   root<-normalizePath(repository_dir,mustWork=TRUE)
   input<-file.path(root,"data/ocean_silicate",sub("ocean","n",dataset))
@@ -3846,52 +3735,30 @@ prepare_ocean_folds <- function(dataset="ocean1000",output_dir=NULL,repository_d
   if(identical(normalizePath(input),output_dir))stop("Choose an output directory separate from the source cohort.")
   if(dir.exists(output_dir)&&length(list.files(output_dir,all.files=TRUE,no..=TRUE)))
     stop("Prepared output already exists; use a new directory: ",output_dir)
-  meta_file<-file.path(input,if(dataset=="ocean1000")"cohort_metadata.json" else "freeze_manifest.json")
+  meta_file<-file.path(input,"freeze_manifest.json")
   metadata<-jsonlite::read_json(meta_file,simplifyVector=FALSE)
-  cohort<-read.csv(file.path(input,"cohort_manifest.csv"),stringsAsFactors=FALSE)
-  n<-nrow(cohort)
-  seed_base<-if(!is.null(metadata$calibration_seed_base))as.integer(metadata$calibration_seed_base)else as.integer(metadata$sample_seed)+200L
-  stopifnot(n==as.integer(sub("ocean","",dataset)))
-  source_files<-file.path(input,"cohort_manifest.csv")
-  if(calibration_only) {
-    # Validate the existing partitions once, then preserve all rows and test masks.
-    frozen<-ocean_prepare_inputs(input)
-    source_files<-c(source_files,list.files(input,"^fold[0-9]+_(train|test|test_U_masks)[.]csv$",full.names=TRUE))
-    folded<-list(design=list(fold_preparation="Preserved supplied frozen folds; only training calibration replaced"))
-  } else {
-    cohort$fold<-NULL
-    rule<-if(n==500L)"joint_quintile_pressure" else "oxygen_interleaved"
-    folded<-ocean_assign_folds(cohort,rule,as.integer(metadata$sample_seed)+if(n==500L)100L else 120L)
-    cohort<-folded$cohort
-  }
-  dir.create(output_dir,recursive=TRUE,showWarnings=FALSE)
-  if(calibration_only)stopifnot(file.copy(file.path(input,"cohort_manifest.csv"),output_dir))
-  else write.csv(cohort,file.path(output_dir,"cohort_manifest.csv"),row.names=FALSE)
-  audits<-list()
+  frozen <- ocean_prepare_inputs(input)
+  n <- frozen$design$N
+  stopifnot(n == as.integer(sub("ocean", "", dataset)))
+  seed_base <- as.integer(metadata$calibration_seed_base)
+  stopifnot(length(seed_base) == 1L, !is.na(seed_base))
+
+  # Preserve the published cohort, held-out rows and masks byte for byte.
+  reference_files <- file.path(input, c("cohort_manifest.csv", sprintf("fold%02d_test.csv", 1:5),
+                                         sprintf("fold%02d_test_U_masks.csv", 1:5)))
+  dir.create(output_dir, recursive=TRUE, showWarnings=FALSE)
+  stopifnot(all(file.copy(reference_files, output_dir)))
+
+  audits <- list()
   for(f in 1:5) {
-    if(calibration_only) {
-      tr<-read.csv(file.path(input,sprintf("fold%02d_train.csv",f)),stringsAsFactors=FALSE)
-      test<-read.csv(file.path(input,sprintf("fold%02d_test.csv",f)),stringsAsFactors=FALSE)
-      masks<-read.csv(file.path(input,sprintf("fold%02d_test_U_masks.csv",f)),stringsAsFactors=FALSE)
-    } else {
-      tr<-cohort[cohort$fold!=f,,drop=FALSE];test<-cohort[cohort$fold==f,,drop=FALSE]
-      masks<-ocean_fold_test_masks(test,f)
-    }
-    train<-ocean_fold_calibration(tr,seed_base+f)
-    design<-attr(train,"calibration_design");audits[[f]]<-cbind(fold=f,design$audit)
-    stopifnot(!length(intersect(train$profile,test$profile)),
-      sum(masks$observed_U_O20)==.2*nrow(test),sum(masks$observed_U_O50)==.5*nrow(test),
-      all(masks$observed_U_O20<=masks$observed_U_O50))
-    write.csv(train,file.path(output_dir,sprintf("fold%02d_train.csv",f)),row.names=FALSE)
-    if(calibration_only) {
-      for(suffix in c("test","test_U_masks"))stopifnot(file.copy(file.path(input,sprintf("fold%02d_%s.csv",f,suffix)),output_dir))
-    } else {
-      write.csv(test,file.path(output_dir,sprintf("fold%02d_test.csv",f)),row.names=FALSE)
-      write.csv(masks,file.path(output_dir,sprintf("fold%02d_test_U_masks.csv",f)),row.names=FALSE)
-    }
+    fold <- frozen$folds[[paste(f, "O20", sep="/")]]
+    train <- ocean_fold_calibration(fold$train, seed_base + f)
+    design <- attr(train, "calibration_design")
+    audits[[f]] <- cbind(fold=f, design$audit)
+    write.csv(train, file.path(output_dir, sprintf("fold%02d_train.csv", f)), row.names=FALSE)
   }
   audit<-do.call(rbind,audits);write.csv(audit,file.path(output_dir,"calibration_X_coverage.csv"),row.names=FALSE)
-  metadata[names(folded$design)]<-folded$design
+  metadata$fold_preparation<-"Preserved supplied frozen folds; only training calibration replaced"
   metadata$data_stage<-"five-fold inputs with nested approximate Latin calibration"
   metadata$train<-.8*n;metadata$test<-n/5L
   metadata$calibration_design<-design[!names(design)%in%c("audit","seed")]
@@ -3902,14 +3769,13 @@ prepare_ocean_folds <- function(dataset="ocean1000",output_dir=NULL,repository_d
   metadata$test_mask_seed_rule<-"202609260+fold"
   metadata$preparation_implementation<-"base-R-X-calibration-v1"
   metadata$R_version<-as.character(getRversion());metadata$RNG_kind<-RNGkind()
-  reference_files<-source_files[!grepl("_train[.]csv$",source_files)]
   metadata$source_files_md5<-as.list(setNames(unname(tools::md5sum(reference_files)),basename(reference_files)))
   prepared_csv<-list.files(output_dir,"[.]csv$",full.names=TRUE)
   metadata$files_md5<-as.list(setNames(unname(tools::md5sum(prepared_csv)),basename(prepared_csv)))
   metadata$preparation_script_md5<-unname(tools::md5sum(file.path(root,"tools/ocean-tools.R")))
   jsonlite::write_json(metadata,file.path(output_dir,"freeze_manifest.json"),auto_unbox=TRUE,pretty=TRUE,digits=16)
   # Run the same reader used by fitting before advertising a prepared directory.
-  validated<-ocean_prepare_inputs(output_dir)
+  ocean_prepare_inputs(output_dir)
   message("Prepared ",n," profiles: ",output_dir,
     "\nCalibration uses C and recorded X only; O20 is nested in O50.",
     "\nExact empirical Latin margins: ",sum(audit$exact_latin_margin),"/",nrow(audit),
@@ -3918,17 +3784,15 @@ prepare_ocean_folds <- function(dataset="ocean1000",output_dir=NULL,repository_d
 }
 ocean_prepare_main <- function(args,repository_dir) {
   if(identical(args,"--help")) {
-    cat("Rscript tools/ocean-prepare-folds.R ocean500 [OUTPUT_DIR] --calibration-only\n",
-      "  Prepare nested approximate Latin calibration on supplied cohort/folds/test masks.\n",
-      "Rscript tools/ocean-prepare-folds.R ocean1000 [OUTPUT_DIR]\n",
-      "  Prepare folds and nested approximate Latin calibration from the raw cohort.\n",sep="")
+    cat("Rscript tools/ocean-prepare-folds.R [ocean500|ocean200] [OUTPUT_DIR]\n",
+      "  Reproduce nested calibration on the supplied folds and test masks. Default cohort: ocean500.\n", sep="")
     return(invisible(NULL))
   }
   flag<-args=="--calibration-only";if(sum(flag)>1L)stop("Repeated --calibration-only")
   positional<-args[!flag]
   if(length(positional)>2L||any(startsWith(positional,"--")))stop("Use --help for Ocean preparation arguments.")
-  prepare_ocean_folds(if(length(positional))positional[1]else"ocean1000",
-    if(length(positional)>1L)positional[2]else NULL,repository_dir=repository_dir,calibration_only=if(any(flag))TRUE else NULL)
+  prepare_ocean_folds(if(length(positional))positional[1]else"ocean500",
+    if(length(positional)>1L)positional[2]else NULL,repository_dir=repository_dir)
 }
 
 

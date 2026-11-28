@@ -34,7 +34,7 @@ nested measurement masks are constructed on a fixed, class-balanced cohort.
   Each method produces its own report. The groups may run concurrently with
   separate CPU budgets; run the combined report after both finish.
 - **Action:** `report` reads saved fits; `plan` displays the proposed analysis without fitting.
-- **Dataset:** `ocean200`, `ocean500` or `ocean1000`; prepare the 1000-profile folds once using `tools/ocean-prepare-folds.R`.
+- **Dataset:** `ocean500` is the paper cohort. The smaller `ocean200` cohort is used in workflow checks.
 - **Selection:** `folds`, `cells` and `modules` select tasks without changing seeds or numerical settings.
 - **Results:** default to the latest run under `<repository>/results/<dataset>/` (pilot/quick roots append the profile); set `output_dir` to select a specific saved run.
 - **Distributed runs:** use separate result roots and merge compatible tasks through `import_dirs`.
@@ -48,7 +48,7 @@ if(!params$action %in% c("report","plan"))
   stop("Run ocean-eivGP.R and ocean-competitors.R, then ocean-report.R; render this Rmd with action='report'.")
 if(any(nzchar(as.character(unlist(params$import_dirs)))))
   stop("Import results with ocean.R --import-dirs=... before rendering the report.")
-dataset<-match.arg(params$dataset,c("ocean200","ocean500","ocean1000"))
+dataset<-match.arg(params$dataset,c("ocean500","ocean200"))
 input <- knitr::current_input(dir=TRUE)
 repository_dir <- normalizePath(file.path(dirname(input),".."),mustWork=TRUE)
 source(file.path(repository_dir,"tools/ocean.R"),local=TRUE)

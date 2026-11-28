@@ -103,6 +103,6 @@ to fit EIV-GP and its competitors and to rebuild reports from saved results.
 | --- | --- |
 | [Study I](paper/study1-README.md) | Simulated data with a thresholded continuous input |
 | [Study II](paper/study2-README.md) | Two latent continuous inputs with multiple ordinal proxies |
-| [Ocean](paper/README_ocean.md) | Prepared folds for the 200- and 500-profile cohorts are included |
+| [Ocean](paper/README_ocean.md) | The paper uses the included 500-profile folds. A 200-profile fixture supports workflow checks. |
 | [ADNI](paper/README_adni.md) | Requires authorized participant data. See the [ADNI data guide](data/adni/README.md). |
 | [OAI](paper/README_oai.md) | Requires authorized participant data. See the [OAI data guide](data/oai/README.md). |

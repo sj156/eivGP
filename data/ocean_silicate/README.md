@@ -11,8 +11,8 @@ oxygen u, silicate y and an imposed ordinal recording rule c with boundaries
 0, 50, 100, 150 and 180 micromol/kg, within pressure 300–1500 dbar.
 
 The 500 cohort is `seed_465000_joint_quintile_pressure`; the 1000 cohort
-is `seed_144069_oxygen_interleaved`. These are development cohorts from the earlier
-screening exercise; source identifiers and sampling metadata are retained.
+is `seed_144069_oxygen_interleaved`. The paper uses the 500-profile cohort.
+The larger screening cohort includes its selection metadata.
 
 ## Calibration and folds
 
@@ -35,19 +35,8 @@ and test masks and computes `calib_o20`/`calib_o50`. Select the directory with
 `--data-root` for every method/report command. Existing destinations are not
 overwritten.
 
-For the raw 1000-profile cohort, prepare folds before fitting:
-
-```sh
-Rscript tools/ocean-prepare-folds.R ocean1000
-```
-
-The output is `reproduction/ocean/prepared/ocean1000`, automatically selected by
-`--dataset=ocean1000`. The 500 fold method forms oxygen quintiles and
-pressure-ordered quintets within C; the 1000 method uses oxygen-ordered quintets.
-Every quintet contributes one profile per fold. Assignment balances oxygen,
-log pressure and salinity moments. Training-calibration selection uses recorded
-C/X only. Test masks use seed `202609260 + fold` and nested class-balanced
-20%/50% quotas; the 500 O50 design alternates 12/13 profiles per class.
+The published fold assignments are in `cohort_manifest.csv`. The test masks
+use seed `202609260 + fold` and nested class-balanced quotas.
 
 See [Ocean instructions](../../paper/README_ocean.md) for installation
 and fitting/report commands.

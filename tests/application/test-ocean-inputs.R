@@ -35,17 +35,6 @@ testthat::test_that("Ocean validation rejects a changed held-out response or fro
   testthat::expect_error(ocean_prepare_inputs(target))
 })
 
-testthat::test_that("the 1000-profile source is an unpartitioned cohort", {
-  root<-normalizePath(testthat::test_path("../.."),mustWork=TRUE)
-  path<-file.path(root,"data/ocean_silicate/n1000")
-  testthat::skip_if_not(dir.exists(path))
-  cohort<-ocean_read_inputs(path)
-  testthat::expect_equal(nrow(cohort),1000L)
-  testthat::expect_equal(as.integer(table(cohort$C)),rep(250L,4))
-  testthat::expect_false("fold" %in% names(cohort))
-  testthat::expect_length(list.files(path,"^fold"),0L)
-})
-
 testthat::test_that("Ocean inputs require the declared approximate Latin protocol", {
   source<-file.path(repo,'data/ocean_silicate/n500')
   target<-tempfile('ocean-calibration-contract-');dir.create(target)

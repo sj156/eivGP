@@ -1,8 +1,8 @@
 # Author: Xinye Chen. OAI dimensions, information boundaries and privacy contracts.
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/oai.R'))
-testthat::test_that('OAI has exactly the same six flat entry/tool files as ADNI',{
-  expected<-paste0('oai',c('.R','-tools.R','-eivGP.R','-competitors.R','-report.R','-prepare-folds.R'))
+source(file.path(repo,'tools/oai-tools.R'))
+testthat::test_that('OAI has a dedicated implementation and four workflow entrypoints',{
+  expected<-paste0('oai',c('-tools.R','-eivGP.R','-competitors.R','-report.R','-prepare-folds.R'))
   testthat::expect_setequal(basename(list.files(file.path(repo,'tools'),'^oai.*[.]R$',full.names=TRUE)),expected)
   api<-oai_load_api(repo)
   testthat::expect_true(all(file.exists(api$oai_source_files(repo))))
@@ -20,10 +20,12 @@ testthat::test_that('the OAI API loads in a checkout containing no ADNI tools',{
   dir.create(file.path(root,'data/oai'),recursive=TRUE)
   for(path in oai_load_api(repo)$oai_source_files(repo)) {
     relative<-substring(path,nchar(repo)+2L)
-    testthat::expect_true(file.copy(path,file.path(root,relative)))
+    target <- file.path(root, relative)
+    dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
+    testthat::expect_true(file.copy(path, target))
   }
   testthat::expect_true(file.copy(file.path(repo,'data/oai/DATASET.example.json'),file.path(root,'data/oai/DATASET.example.json')))
-  env<-new.env(parent=globalenv());sys.source(file.path(root,'tools/oai.R'),envir=env)
+  env<-new.env(parent=globalenv());sys.source(file.path(root,'tools/oai-tools.R'),envir=env)
   api<-env$oai_load_api(root)
   testthat::expect_identical(api$oai_settings('paper',4L)$iter,50000L)
   testthat::expect_false(file.exists(file.path(root,'tools/adni-tools.R')))

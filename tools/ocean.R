@@ -11,7 +11,7 @@ if(sys.nframe()==0L) {
   args<-commandArgs(TRUE)
   if(identical(args,"--help")) {
     cat("Rscript tools/ocean.R --action=plan|fit|analyze|continue|report --profile=paper|pilot|quick\n",
-      "  --dataset=ocean200|ocean500|ocean1000 --cores=16 --output=/path/to/results\n",
+      "  --dataset=ocean500|ocean200 --cores=16 --output=/path/to/results\n",
       "  Default output: results/<dataset>/ (paper), results/<dataset>_<profile>/ otherwise.\n",
       "  Optional: --data-root=... --folds=1:5 --cells=O0,O20,O50 --modules=...\n",
       "  --run-id=... --diagnostics-dir=...\n",

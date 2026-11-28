@@ -20,10 +20,6 @@ with both imaging measurements revealed together in nested subsets. Keep
 participant files and empirical reports local. The [data guide](../data/adni/README.md)
 lists the required files and explains how to prepare a matched cohort.
 
-The separately prepared three-item cohort uses `data/adni_3C/`. Pass
-`--dataset=3C` to all commands. The eligible participants differ between the
-three- and nine-item cohorts.
-
 ## Run the paper analysis
 
 Complete the [paper environment setup](../README.md#reproduce-the-paper) and
@@ -48,8 +44,7 @@ the same `--data-root` or `--output` on every command.
 
 Once both method groups finish, the final command assembles
 `results/adni/adni.html` from saved results. Use `--action=report` on either
-method script to rebuild its report from the same run. The three-item paper
-run writes to `results/3C/`.
+method script to rebuild its report from the same run.
 
 The combined report shows fitted memory functions across ratings and imaging
 values, individual imaging imputations, and held-out predictions. It compares

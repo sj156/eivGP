@@ -1,6 +1,6 @@
 # Author: Xinye Chen. Flat task storage, frozen inputs and legacy reader contracts.
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/adni.R'))
+source(file.path(repo,'tools/adni-tools.R'))
 list2env(as.list(adni_load_api(repo)),envir=environment())
 
 testthat::test_that('new ADNI roots use Ocean task and shared-directory conventions',{

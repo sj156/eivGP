@@ -13,28 +13,36 @@ numerical_repo_root <- function() {
 NUMERICAL_REPO_ROOT<-numerical_repo_root()
 lib<-Sys.getenv("EIVGP_R_LIBRARY",file.path(NUMERICAL_REPO_ROOT,".r-library"))
 if(dir.exists(lib)).libPaths(c(normalizePath(lib),.libPaths()))
-numerical_default_data <- function(study)file.path(path.expand("~/eivGP-results"),"data",study)
-numerical_default_output <- function(name)file.path(path.expand("~/eivGP-results"),name)
-numerical_package_check <- function() {
+numerical_check_dependencies <- function() {
+  if (!requireNamespace("jsonlite", quietly = TRUE)) stop("Restore the numerical dependencies first")
+  lock <- jsonlite::read_json(file.path(NUMERICAL_REPO_ROOT, "renv.lock"))
+  expected <- vapply(lock$Packages, `[[`, character(1), "Version")
+  actual <- vapply(names(expected), function(package) {
+    if (requireNamespace(package, quietly = TRUE)) as.character(packageVersion(package)) else "missing"
+  }, character(1))
+  mismatch <- actual != as.character(package_version(expected))
+  if (any(mismatch)) stop("Dependencies differ from renv.lock: ",
+                          paste(names(expected)[mismatch], collapse = ", "), "; run tools/setup_numerical.R")
+  invisible(lock)
+}
+
+numerical_check_installation <- function() {
   if(!requireNamespace("eivGP",quietly=TRUE)||packageVersion("eivGP")<"0.4.0")stop("Run Rscript tools/setup_numerical.R from the checkout first")
-  if(!requireNamespace("jsonlite",quietly=TRUE))stop("Restore the numerical dependencies first")
-  lock<-jsonlite::read_json(file.path(NUMERICAL_REPO_ROOT,"renv.lock"))
-  expected<-vapply(lock$Packages,`[[`,character(1),"Version")
-  actual<-vapply(names(expected),function(p)if(requireNamespace(p,quietly=TRUE))as.character(packageVersion(p))else "missing",character(1))
-  mismatch<-actual!=as.character(package_version(expected))
-  if(any(mismatch))stop("Dependencies differ from renv.lock: ",paste(names(expected)[mismatch],collapse=", "),"; run tools/setup_numerical.R")
   installed<-getFromNamespace("eivgp_module_identity","eivGP")()
   modules<-names(installed)
   native<-grepl("[.]cpp$|^Makevars",modules)
   paths<-file.path(NUMERICAL_REPO_ROOT,"eivGP",ifelse(native,"src","R"),modules)
   if(!identical(unname(tools::md5sum(paths)),unname(installed)))
     stop("Installed eivGP differs from this checkout; rerun tools/setup_numerical.R")
+  rules <- "followup-scheduler-compatibility.csv"
+  installed_rules <- system.file(rules, package = "eivGP")
+  checkout_rules <- file.path(NUMERICAL_REPO_ROOT, "eivGP", "inst", rules)
+  if (!nzchar(installed_rules) ||
+      !identical(unname(tools::md5sum(installed_rules)), unname(tools::md5sum(checkout_rules))))
+    stop("Installed follow-up compatibility rules differ from this checkout; rerun tools/setup_numerical.R --install-local")
 }
 
-# Shared CLI bootstrap; scientific orchestration is implemented in the package.
-run_study_cli <- function(study,args=commandArgs(TRUE)) {
-  numerical_package_check()
-  a<-getFromNamespace('mixedgp_parse_cli_args','eivGP')(args)
-  if(is.null(a$cores))a$cores<-"12"
-  eivGP::run_paper_study(study,a,NUMERICAL_REPO_ROOT)
+numerical_package_check <- function() {
+  numerical_check_dependencies()
+  numerical_check_installation()
 }

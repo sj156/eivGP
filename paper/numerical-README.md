@@ -1,33 +1,7 @@
 # Numerical paper replication
 
-## Study I
+The [Study I guide](study1-README.md) and [Study II guide](study2-README.md) give the EIV-GP and competitor commands, the reported targets, and the saved-result reporting options. Both studies use 50 datasets per setting. Their paper workflows include the original categorical predictors and the complete-case comparisons. Study II also compares FULL and CUT on the 28 and 14 matched datasets at calibration sizes 20 and 50, respectively.
 
-[Study I reproduction](study1-README.md) follows the same separate-machine and
-reporting standards as Study II. `study1-eivGP.R` covers eivGP;
-`study1-competitors.R` covers original and calibrated competitors. Default action
-is plan; use `--action=run` explicitly. The former follow-up comparisons are
-included automatically. `study1.R` remains a combined compatibility entry point.
-`study1.Rmd` is report-only. Both studies use `convergence-report.R` / `.Rmd` for
-failure rates and matched diagnostic-screened accuracy; keep Study I regimes separate.
+The study commands default to `--action=plan`. Use `--action=run` for fitting and `--action=report` for saved results. The default budget is 12 cores with four chains per EIV-GP fit. Set the BLAS library to one thread as shown in the [environment setup](../README.md#reproduce-the-paper). Defaults for data and fit outputs are under `~/eivGP-results`. Use `--data-root` and `--output` to specify other locations.
 
-## Shared conventions
-
-`tools/numerical-common.R` checks installed source and locked dependencies. `--cores` is the
-total CPU budget; set BLAS libraries to one thread. Data and fits default to
-`~/eivGP-results`, with `--data-root` and `--output` overrides. Changes to source,
-priors, data or numerical budgets require compatible provenance or fresh roots;
-never relabel historical caches to bypass checks. Scores retain failures and
-diagnostic warnings. Report generation does not fit missing models.
-
-`check-numerical.R` and `check-portability.R` are developer checks, not paper
-replication steps; some checks fit small models and should not be run when fitting
-is prohibited. The same package supplies all reusable modeling and reporting.
-
-## Paper protocol (2 November 2026)
-
-Use the separate study/method lane scripts above. They preserve all reported
-primary, calibration and pressure-test cells while excluding superseded PI/CC
-component ablations. Study II primary fitting is fixed-budget; its secondary CUT
-comparison uses the reported 28/14 pairs. FULL/CC comparisons retain 50 datasets.
-The scripts default to 12 cores with four chains per fit. See each study guide
-for the distinct primary and 512-state evaluation protocols and archive selection.
+Use compatible frozen data and preserve the saved fits' provenance when resuming. For failure rates and accuracy conditional on diagnostic checks, supply the saved runs to the [convergence report](convergence-report.Rmd). Keep the two Study I regimes distinct when grouping results.

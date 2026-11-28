@@ -1,7 +1,7 @@
 # Author: Xinye Chen. Synthetic execution check; no OAI participant data.
 script<-sub('^--file=','',grep('^--file=',commandArgs(FALSE),value=TRUE)[1])
 repo<-normalizePath(file.path(dirname(normalizePath(script)),'../..'))
-source(file.path(repo,'tools/oai.R'))
+source(file.path(repo,'tools/oai-tools.R'))
 api<-oai_load_api(repo)
 params<-api$oai_cli_params(commandArgs(TRUE))
 if(any(!names(params)%in%c('cores','output','profile')))stop('Check options: --cores=N --profile=quick|paper --output=results/NEW_DIRECTORY')

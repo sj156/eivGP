@@ -14,12 +14,11 @@ params:
   report_rds: ""
   action: "report"
   profile: "paper"
-  cores: 1
+  cores: 12
   mixing_plots: true
   tables_dir: ""
   competitor_dir: ""
   lane: "eivGP"
-  component: ""
   options: !r list()
 ---
 
@@ -125,13 +124,11 @@ if(is_eiv) {
 ```{r other-lanes, results='asis'}
 if(!is_eiv) {
   root<-if(nzchar(params$results_root))params$results_root else Sys.getenv('EIVGP_RESULTS_ROOT')
-  if(!nzchar(root))stop('Set results_root')
-  source(file.path(here,'../tools/study1.R'),local=TRUE)
+  if(!nzchar(root) && !(params$lane=='historical' && nzchar(params$tables_dir)))stop('Set results_root')
   if(params$lane=='historical') {
-    result<-study1_analysis(root,'report',params$profile,params$cores,
-      tables_dir=if(nzchar(params$tables_dir))params$tables_dir else NULL,
-      competitor_dir=if(nzchar(params$competitor_dir))params$competitor_dir else NULL,
-      mixing_plots=FALSE,repo_root=NUMERICAL_REPO_ROOT)
+    source(file.path(here, '../tools/study-paper.R'), local=TRUE)
+    result <- study_paper_tables("study1", NUMERICAL_REPO_ROOT, root, params$tables_dir,
+      competitor_dir=if(nzchar(params$competitor_dir)) params$competitor_dir else NULL)
     cat('# Saved paper primary export\n\n')
     show_table(result$summary,'Selected saved primary scores.')
     show_table(result$diagnostics,'Saved diagnostics.')

@@ -53,9 +53,8 @@ test_that('disk transactions resume after interruption and reject modified block
   X <- matrix(seq_len(10) / 10); C <- matrix(rep(1:2, 5))
   fit <- fit_eivgp(X, sin(X[, 1]), C, engine = 'univariate', sampler = 'HMC',
     n_iter = 16L, burn = 4L, n_chains = 2L, parallel = FALSE, seed = 19L)
-  path <- file.path(root, 'fit.rds'); save_fit(fit, path)
+  path <- file.path(normalizePath(root), 'fit.rds'); save_fit(fit, path)
   continue_eivgp_disk(path, 0L, chunk_iter = 4L)
-  original_commit <- mixedgp_disk_commit
   expect_error(with_mocked_bindings(continue_eivgp_disk(path, 8L, chunk_iter = 4L, parallel = FALSE),
     mixedgp_disk_commit = function(index, path) stop('interrupted before commit'),
     .package = 'eivGP'), 'interrupted before commit')

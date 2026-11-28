@@ -23,11 +23,9 @@ data/adni/
 ```
 
 There are 45 fold files (five folds × three calibration cells × three files)
-plus `DATASET.json`. The separately supplied three-item cohort (MEMORY3, MEMORY8,
-DIVATT3) uses the same filenames directly in the sibling folder `data/adni_3C/`.
-Add `--dataset=3C` to all three application commands; paper results go to
-`results/3C/`. The default nine-item cohort uses `data/adni/` and `results/adni/`.
-Both input folders are excluded from Git except this contract and the example.
+plus `DATASET.json`. The paper's nine-item cohort uses `data/adni/` for inputs
+and `results/adni/` for outputs. Only this input contract and the metadata example
+are tracked.
 
 Each CSV contains `RID,Y,X1,...,U1,...,C1,...,calibration`. Numeric X columns are
 continuous. U reference values are retained for scoring; the fitter masks every

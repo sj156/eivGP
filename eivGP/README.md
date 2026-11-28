@@ -18,8 +18,8 @@ APIs, dynamically selected study constructors/reports and checkpoint readers
 remain available.
 
 See the [repository guide](../README.md) for installation,
-the [paper guide](../paper/README.md) for the four analysis workflows,
-and the [Ocean guide](../paper/README_ocean.md) for all three cohort sizes.
+the [paper guide](../paper/README.md) for the two simulation studies and three data applications,
+and the [Ocean guide](../paper/README_ocean.md) for the silicate analysis.
 Use `help(package="eivGP")` for function documentation.
 
 Choose `sampler="ESS"` (default), `"HMC"`, or `"HYBRID"`. The hybrid adds

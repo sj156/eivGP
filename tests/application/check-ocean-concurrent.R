@@ -17,20 +17,8 @@ workers<-if(is.null(p$cores))4L else as.integer(p$cores);stopifnot(workers>=4L,.
 Sys.setenv(R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep))
 result<-file.path(out,'run')
 common<-c('--profile=pilot','--dataset=ocean200',paste0('--cores=',workers),paste0('--output=',result))
-run<-function(group,extra=character(),label=group)system2(file.path(R.home('bin'),'Rscript'),
-  shQuote(c(file.path(repo,'tools',paste0('ocean-',group,'.R')),common,extra)),
-  stdout=file.path(out,paste0(label,'.log')),stderr=file.path(out,paste0(label,'.log')))
-jobs<-setNames(lapply(c('competitors','eivGP'),function(group)
-  parallel::mcparallel(run(group),mc.set.seed=FALSE)),c('competitors','eivGP'))
-both_owned<-FALSE;finished<-list();start<-proc.time()[['elapsed']]
-while(length(jobs)) {
-  if(all(file.exists(file.path(result,'_meta/locks',paste0(c('eivGP','competitors'),'.lock/owner.json')))))both_owned<-TRUE
-  got<-parallel::mccollect(jobs,wait=FALSE)
-  if(length(got)){finished<-c(finished,got);jobs<-Filter(function(x)!as.character(x$pid)%in%names(got),jobs)}
-  if(proc.time()[['elapsed']]-start>1800)stop('Concurrent check timed out; stop its workers and inspect ',out)
-  if(length(jobs))Sys.sleep(.1)
-}
-stopifnot(both_owned,all(vapply(finished,function(x)identical(x,0L),logical(1))))
+source(file.path(repo, "tests/application/concurrent-cli.R"))
+run <- check_concurrent_cli("ocean", repo, common, out, c("competitors", "eivGP"), 1800)
 for(group in c('eivGP','competitors'))
   stopifnot(readRDS(ocean_path(result,paste0('execution_settings_',group,'_fit.rds')))$cores==workers)
 compared<-character()
@@ -57,7 +45,7 @@ stopifnot(identical(before,tools::md5sum(names(before))),run('report')==0L,
   file.exists(file.path(result,'ocean.html')),
   !any(dir.exists(file.path(result,'_meta/locks',paste0(c('eivGP','competitors'),'.lock')))))
 ocean_atomic_json(list(status='PASS',profile='pilot',dataset='ocean200',folds=1:5,
-  simultaneously_owned_group_locks=both_owned,cores_per_process=workers,
+  simultaneously_owned_group_locks=TRUE,cores_per_process=workers,
   metric_and_prediction_tables_compared=length(compared),comparison_tolerance=1e-12,
   fitted_object_hashes_unchanged=TRUE,combined_report=TRUE),file.path(out,'CHECK.json'))
 cat('PASS: concurrent Ocean CLIs, five-fold metric equivalence, unchanged saved fits and combined HTML.\n')

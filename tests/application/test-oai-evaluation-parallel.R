@@ -1,6 +1,6 @@
 # OAI evaluates up to eight independent histories within the same CPU pool.
 repo <- Sys.getenv('EIVGP_TEST_REPO'); stopifnot(nzchar(repo))
-source(file.path(repo, 'tools/oai.R'))
+source(file.path(repo, 'tools/oai-tools.R'))
 api <- oai_load_api(repo)
 
 testthat::test_that('OAI evaluation uses chain-sized groups with an eight-job ceiling', {

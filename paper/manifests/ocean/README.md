@@ -5,11 +5,10 @@
 - `upstream.json`: source provenance and workflow defaults.
 - `validation.json`: scoped implementation checks and their run status.
 
-The supplied 200/500 inputs use class-stratified nested calibration with
+The 500-profile paper cohort and the 200-profile workflow fixture use class-stratified nested calibration with
 approximate Latin coverage of salinity and log pressure. Their local
 `freeze_manifest.json` files record seeds and checksums. The input reader checks
-this calibration contract before fitting. Preparation for the raw 1000 cohort
-uses the same selector.
+this calibration contract before fitting. The input inventory also documents the archived 1000-profile screening cohort.
 
 Paper sampling is four chains with 50,000 initial iterations per chain,
 including 5,000 burn-in. Continuation preserves chain count and retained states.

@@ -1,6 +1,6 @@
 # Author: Xinye Chen. Exact sampler recovery, including an interrupted warm-up.
 repo<-Sys.getenv('EIVGP_TEST_REPO');stopifnot(nzchar(repo))
-source(file.path(repo,'tools/oai.R'))
+source(file.path(repo,'tools/oai-tools.R'))
 
 testthat::test_that('HMC and ESS recover exact chains after warm-up and full-fit interruptions',{
   root<-tempfile();dir.create(root);on.exit(unlink(root,recursive=TRUE))
